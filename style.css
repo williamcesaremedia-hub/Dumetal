@@ -406,6 +406,17 @@ body.se-lock {
 .cmp .cmp-cta { white-space: nowrap; font-weight: 700; color: var(--green); }
 .cmp .cmp-cta:hover { text-decoration: underline; }
 
+/* Variante a 3 colonnes : elle doit tenir sur un telephone sans defilement lateral,
+   d'ou le min-width neutralise et la typo resserree sous 640 px. */
+.cmp--compact { min-width: 0; }
+.cmp .cmp-name a { color: var(--green-dark); }
+.cmp .cmp-name a:hover { text-decoration: underline; }
+@media (max-width: 640px) {
+    .cmp--compact { font-size: 0.84rem; }
+    .cmp--compact th, .cmp--compact td { padding: 0.7rem 0.6rem; }
+    .cmp--compact .cmp-surface { white-space: normal; }
+}
+
 /* =================================================
    PLACEHOLDER D'IMAGE (intérieurs à intégrer)
    ================================================= */
