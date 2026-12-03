@@ -3,6 +3,8 @@
    -------------------------------------------------------------
    Envoi du lead vers le scénario Make qui le relaie dans la boîte DUMETAL.
    + remontée de conversion GA4 via dataLayer.push.
+   + entonnoir : 'quote_form_step' à chaque étape atteinte (1 à 6),
+     'quote_form_error' à chaque blocage de validation.
    ============================================================= */
 
 /* =============================================================
@@ -44,10 +46,36 @@ const FALLBACK_EMAIL = 'dumetallimay@gmail.com';
         3: 'Taille souhaitée',
         4: 'Lieu & projet',
         5: 'Vos coordonnées',
+        6: 'Demande envoyée',
     };
 
     let currentStep = 1;
     const openedAt = Date.now();
+
+    /* -------- Suivi de l'entonnoir (dataLayer → GTM) -------- */
+    // Chaque étape n'est poussée qu'à sa première visite : revenir en arrière
+    // puis repasser ne doit pas gonfler l'entonnoir.
+    const trackedSteps = new Set();
+
+    function pushFormEvent(event, step, errorMessage) {
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({
+            event,
+            form_name: 'devis',
+            step_number: step,
+            step_name: stepNames[step],
+            need_type: form.need_type.value || undefined,
+            // Toujours présent : GTM garde en mémoire chaque clé poussée, une
+            // erreur resterait sinon attachée aux étapes suivantes.
+            error_message: errorMessage,
+        });
+    }
+
+    function trackStep(step) {
+        if (trackedSteps.has(step)) return;
+        trackedSteps.add(step);
+        pushFormEvent('quote_form_step', step);
+    }
 
     /* -------- Navigation entre les étapes -------- */
     function showStep(step) {
@@ -59,6 +87,7 @@ const FALLBACK_EMAIL = 'dumetallimay@gmail.com';
         progressBar.style.width = `${Math.min(pct, 100)}%`;
 
         if (step <= totalSteps) {
+            trackStep(step);
             stepLabel.textContent   = `Étape ${step} sur ${totalSteps} — ${stepNames[step]}`;
             stepCounter.textContent = `${step} / ${totalSteps}`;
         } else {
@@ -141,7 +170,10 @@ const FALLBACK_EMAIL = 'dumetallimay@gmail.com';
             }
         });
 
-        if (!valid) showError(firstErrorMsg);
+        if (!valid) {
+            showError(firstErrorMsg);
+            pushFormEvent('quote_form_error', step, firstErrorMsg);
+        }
         return valid;
     }
 
@@ -225,6 +257,9 @@ const FALLBACK_EMAIL = 'dumetallimay@gmail.com';
 
             currentStep = totalSteps + 1;
             showStep(currentStep);
+            // Ici et non dans showStep : la branche anti-spam affiche aussi la
+            // confirmation, sans rien envoyer.
+            trackStep(currentStep);
         } catch (err) {
             console.error('Erreur d\'envoi :', err);
             showError('Une erreur est survenue. Merci de réessayer ou de nous contacter directement à ' + FALLBACK_EMAIL + '.');
